@@ -1,0 +1,527 @@
+﻿@page "/catalogo"
+<h3>Crear Playlist</h3>
+@using PlataformaMusicaLib.Models
+@using PlataformaMusicaLib.Enums
+@using PlataformaMusicaBlazor.Client.Services
+@inject PlataformaMusicaService MusicService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>🎵 Catálogo Musical</PageTitle>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>🎵 Catálogo Musical</h2>
+        <div>
+            <button class="btn btn-outline-primary" @onclick="ActualizarCatalogo">
+                🔄 Actualizar
+            </button>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4">
+                    <label class="form-label">Buscar por título:</label>
+                    <input @bind="filtroTitulo" @oninput="FiltrarCanciones" class="form-control" placeholder="Nombre de la canción..." />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Filtrar por género:</label>
+                    <select @bind="filtroGenero" class="form-control">
+                        <!-- opciones -->
+                    </select>
+                        <option value="">Todos los géneros</option>
+                        @foreach (var genero in Enum.GetValues<GeneroMusical>())
+                        {
+                            <option value="@genero.ToString()">@genero</option>
+                        }
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Filtrar por artista:</label>
+                    <input @bind="filtroArtista" @oninput="FiltrarCanciones" class="form-control" placeholder="Nombre del artista..." />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Estadísticas rápidas -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body text-center">
+                    <h3>@cancionesFiltradas.Count</h3>
+                    <p class="mb-0">Canciones</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body text-center">
+                    <h3>@artistas.Count</h3>
+                    <p class="mb-0">Artistas</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body text-center">
+                    <h3>@albumes.Count</h3>
+                    <p class="mb-0">Álbumes</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body text-center">
+                    <h3>@totalReproducciones.ToString("N0")</h3>
+                    <p class="mb-0">Reproducciones</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs para diferentes vistas -->
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link @(vistaActual == "canciones" ? "active" : "")" @onclick='() => CambiarVista("canciones")'>
+                🎵 Canciones (@cancionesFiltradas.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(vistaActual == "artistas" ? "active" : "")" @onclick='() => CambiarVista("artistas")'>
+                🎤 Artistas (@artistas.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(vistaActual == "albumes" ? "active" : "")" @onclick='() => CambiarVista("albumes")'>
+                💿 Álbumes (@albumes.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(vistaActual == "top" ? "active" : "")" @onclick='() => CambiarVista("top")'>
+                🔥 Top Global
+            </button>
+        </li>
+    </ul>
+
+    <!-- Vista de Canciones -->
+    @if (vistaActual == "canciones")
+    {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">🎵 Lista de Canciones</h5>
+                <small class="text-muted">@cancionesFiltradas.Count resultado(s)</small>
+            </div>
+            <div class="card-body p-0">
+                @if (cancionesFiltradas.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Título</th>
+                                    <th>Artista</th>
+                                    <th>Género</th>
+                                    <th>Duración</th>
+                                    <th>Reproducciones</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var (cancion, index) in cancionesFiltradas.Select((c, i) => (c, i)))
+                                {
+                                    <tr class="@(cancion == cancionReproduciendo ? "table-success" : "")">
+                                        <td>@(index + 1)</td>
+                                        <td>
+                                            <strong>@cancion.Titulo</strong>
+                                            @if (cancion.Explicita)
+                                            {
+                                                <span class="badge bg-warning ms-2">🔞</span>
+                                            }
+                                        </td>
+                                        <td>@cancion.Artista?.Nombre</td>
+                                        <td><span class="badge bg-secondary">@cancion.Genero</span></td>
+                                        <td>@cancion.GetDuracionFormateada()</td>
+                                        <td>@cancion.Reproducciones.ToString("N0")</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-primary me-1" @onclick="() => ReproducirCancion(cancion)">
+                                                @if (cancion == cancionReproduciendo)
+                                                {
+                                                    <span>⏸️</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>▶️</span>
+                                                }
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-info" @onclick="() => MostrarDetallesCancion(cancion)">
+                                                ℹ️
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-5 text-muted">
+                        <h4>🔍 No se encontraron canciones</h4>
+                        <p>Intenta cambiar los filtros de búsqueda</p>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Vista de Artistas -->
+    @if (vistaActual == "artistas")
+    {
+        <div class="row">
+            @foreach (var artista in artistas)
+            {
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">🎤 @artista.Nombre</h5>
+                            <p class="card-text">@artista.Biografia</p>
+                            
+                            <div class="mb-3">
+                                <small class="text-muted">
+                                    <strong>Email:</strong> @artista.Email<br>
+                                    <strong>Desde:</strong> @artista.FechaInicio.ToString("dd/MM/yyyy")<br>
+                                    <strong>Canciones:</strong> @artista.Canciones.Count<br>
+                                    <strong>Álbumes:</strong> @artista.Albumes.Count<br>
+                                    <strong>Seguidores:</strong> @artista.Seguidores.Count
+                                </small>
+                            </div>
+                            
+                            @if (artista.Canciones.Any())
+                            {
+                                <div class="mb-3">
+                                    <h6>Canciones populares:</h6>
+                                    @foreach (var cancion in artista.Canciones.OrderByDescending(c => c.Reproducciones).Take(3))
+                                    {
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <small>@cancion.Titulo</small>
+                                            <small class="text-muted">@cancion.Reproducciones.ToString("N0")</small>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            
+                            <button class="btn btn-outline-primary btn-sm me-2" @onclick="() => GenerarRadioArtista(artista)">
+                                📻 Radio
+                            </button>
+                            <button class="btn btn-outline-info btn-sm" @onclick="() => MostrarDetallesArtista(artista)">
+                                ℹ️ Detalles
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Vista de Álbumes -->
+    @if (vistaActual == "albumes")
+    {
+        <div class="row">
+            @foreach (var album in albumes)
+            {
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">💿 @album.Titulo</h5>
+                            <h6 class="card-subtitle mb-2 text-muted">@album.Artista?.Nombre</h6>
+                            
+                            <div class="mb-3">
+                                <span class="badge bg-info">@album.Tipo</span>
+                                <small class="text-muted d-block mt-1">
+                                    <strong>Lanzamiento:</strong> @album.FechaLanzamiento.ToString("dd/MM/yyyy")<br>
+                                    <strong>Canciones:</strong> @album.Canciones.Count<br>
+                                    <strong>Duración:</strong> @TimeSpan.FromSeconds(album.ObtenerDuracionTotal()).ToString(@"mm\:ss")
+                                </small>
+                            </div>
+                            
+                            @if (album.Canciones.Any())
+                            {
+                                <div class="mb-3">
+                                    <h6>Tracklist:</h6>
+                                    <div class="small">
+                                        @foreach (var (cancion, index) in album.Canciones.Select((c, i) => (c, i)))
+                                        {
+                                            <div class="d-flex justify-content-between">
+                                                <span>@(index + 1). @cancion.Titulo</span>
+                                                <span class="text-muted">@cancion.GetDuracionFormateada()</span>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            
+                            <button class="btn btn-outline-primary btn-sm me-2" @onclick="() => ReproducirAlbum(album)">
+                                ▶️ Reproducir
+                            </button>
+                            <button class="btn btn-outline-info btn-sm" @onclick="() => MostrarDetallesAlbum(album)">
+                                ℹ️ Detalles
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Vista Top Global -->
+    @if (vistaActual == "top")
+    {
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">🔥 Top 20 Global - Canciones Más Reproducidas</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    @foreach (var (cancion, index) in topGlobal.Select((c, i) => (c, i)))
+                    {
+                        <div class="list-group-item d-flex align-items-center">
+                            <div class="me-3">
+                                <span class="badge badge-ranking @GetRankingBadgeClass(index + 1)">
+                                    @(index + 1)
+                                </span>
+                            </div>
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1">@cancion.Titulo</h6>
+                                <p class="mb-1 text-muted">@cancion.Artista?.Nombre • @cancion.Genero</p>
+                                <small class="text-muted">Duración: @cancion.GetDuracionFormateada()</small>
+                            </div>
+                            <div class="text-end me-3">
+                                <h5 class="mb-0 text-primary">@cancion.Reproducciones.ToString("N0")</h5>
+                                <small class="text-muted">reproducciones</small>
+                            </div>
+                            <div>
+                                <button class="btn btn-sm btn-primary" @onclick="() => ReproducirCancion(cancion)">
+                                    @if (cancion == cancionReproduciendo)
+                                    {
+                                        <span>⏸️</span>
+                                    }
+                                    else
+                                    {
+                                        <span>▶️</span>
+                                    }
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Reproductor actual -->
+    @if (cancionReproduciendo != null)
+    {
+        <div class="fixed-bottom bg-dark text-white p-3">
+            <div class="container-fluid">
+                <div class="row align-items-center">
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="me-3">
+                                <button class="btn btn-sm btn-light" @onclick="DetenerReproduccion">
+                                    ⏹️
+                                </button>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">▶️ @cancionReproduciendo.Titulo</h6>
+                                <small>@cancionReproduciendo.Artista?.Nombre • @cancionReproduciendo.Genero</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <small>
+                            @cancionReproduciendo.GetDuracionFormateada() • 
+                            @cancionReproduciendo.Reproducciones.ToString("N0") reproducciones
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .badge-ranking {
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        font-weight: bold;
+    }
+
+    .ranking-gold { background: linear-gradient(45deg, #FFD700, #FFA500); }
+    .ranking-silver { background: linear-gradient(45deg, #C0C0C0, #808080); }
+    .ranking-bronze { background: linear-gradient(45deg, #CD7F32, #8B4513); }
+    .ranking-top10 { background: linear-gradient(45deg, #6f42c1, #e83e8c); }
+    .ranking-default { background: linear-gradient(45deg, #6c757d, #495057); }
+
+    .table-hover tbody tr:hover {
+        background-color: rgba(0,123,255,.075);
+    }
+
+    body { 
+        padding-bottom: 100px; 
+    }
+</style>
+
+@code {
+    private List<Cancion> todasLasCanciones = new();
+    private List<Cancion> cancionesFiltradas = new();
+    private List<Artista> artistas = new();
+    private List<Album> albumes = new();
+    private List<Cancion> topGlobal = new();
+    
+    private string vistaActual = "canciones";
+    private string filtroTitulo = string.Empty;
+    private string filtroGenero = string.Empty;
+    private string filtroArtista = string.Empty;
+    
+    private Cancion? cancionReproduciendo;
+    private long totalReproducciones = 0;
+
+    protected override void OnInitialized()
+    {
+        CargarDatos();
+    }
+
+    private void CargarDatos()
+    {
+        var plataforma = MusicService.ObtenerPlataforma();
+        
+        todasLasCanciones = MusicService.ObtenerCanciones();
+        cancionesFiltradas = todasLasCanciones.ToList();
+        artistas = MusicService.ObtenerArtistas();
+        albumes = plataforma.Catalogo.Albumes;
+        topGlobal = plataforma.Catalogo.ObtenerTopGlobal(20);
+        
+        totalReproducciones = todasLasCanciones.Sum(c => c.Reproducciones);
+    }
+
+    private void ActualizarCatalogo()
+    {
+        CargarDatos();
+        StateHasChanged();
+    }
+
+    private void CambiarVista(string vista)
+    {
+        vistaActual = vista;
+        StateHasChanged();
+    }
+
+    private void FiltrarCanciones()
+    {
+        cancionesFiltradas = todasLasCanciones.Where(c =>
+            (string.IsNullOrEmpty(filtroTitulo) || c.Titulo.ToLower().Contains(filtroTitulo.ToLower())) &&
+            (string.IsNullOrEmpty(filtroGenero) || c.Genero.ToString() == filtroGenero) &&
+            (string.IsNullOrEmpty(filtroArtista) || c.Artista?.Nombre.ToLower().Contains(filtroArtista.ToLower()) == true)
+        ).ToList();
+        
+        StateHasChanged();
+    }
+
+    private async Task ReproducirCancion(Cancion cancion)
+    {
+        if (cancionReproduciendo == cancion)
+        {
+            cancionReproduciendo = null;
+            await JSRuntime.InvokeVoidAsync("alert", $"Deteniendo '{cancion.Titulo}'");
+        }
+        else
+        {
+            cancion.Reproducir();
+            cancionReproduciendo = cancion;
+            await JSRuntime.InvokeVoidAsync("alert", $"Reproduciendo '{cancion.Titulo}' - {cancion.Artista?.Nombre}");
+            
+            // Simular actualización de reproducciones
+            totalReproducciones++;
+        }
+        StateHasChanged();
+    }
+
+    private async Task ReproducirAlbum(Album album)
+    {
+        if (album.Canciones.Any())
+        {
+            var primeraCancion = album.Canciones.First();
+            await ReproducirCancion(primeraCancion);
+            await JSRuntime.InvokeVoidAsync("alert", $"Reproduciendo álbum '{album.Titulo}' - {album.Canciones.Count} canciones");
+        }
+    }
+
+    private void DetenerReproduccion()
+    {
+        cancionReproduciendo = null;
+        StateHasChanged();
+    }
+
+    private async Task GenerarRadioArtista(Artista artista)
+    {
+        var radio = MusicService.GenerarRadio(artista);
+        await JSRuntime.InvokeVoidAsync("alert", $"Radio de '{artista.Nombre}' generada con {radio.Count} canciones");
+    }
+
+    private async Task MostrarDetallesCancion(Cancion cancion)
+    {
+        var detalles = $"🎵 {cancion.Titulo}\n" +
+                      $"🎤 Artista: {cancion.Artista?.Nombre}\n" +
+                      $"🎨 Género: {cancion.Genero}\n" +
+                      $"⏱️ Duración: {cancion.GetDuracionFormateada()}\n" +
+                      $"📅 Lanzamiento: {cancion.FechaLanzamiento:dd/MM/yyyy}\n" +
+                      $"🔢 Reproducciones: {cancion.Reproducciones:N0}\n" +
+                      $"🔞 Explícita: {(cancion.Explicita ? "Sí" : "No")}";
+        
+        await JSRuntime.InvokeVoidAsync("alert", detalles);
+    }
+
+    private async Task MostrarDetallesArtista(Artista artista)
+    {
+        var detalles = $"🎤 {artista.Nombre}\n" +
+                      $"📧 Email: {artista.Email}\n" +
+                      $"📖 Biografía: {artista.Biografia}\n" +
+                      $"📅 Inicio: {artista.FechaInicio:dd/MM/yyyy}\n" +
+                      $"🎵 Canciones: {artista.Canciones.Count}\n" +
+                      $"💿 Álbumes: {artista.Albumes.Count}\n" +
+                      $"👥 Seguidores: {artista.Seguidores.Count}";
+        
+        await JSRuntime.InvokeVoidAsync("alert", detalles);
+    }
+
+    private async Task MostrarDetallesAlbum(Album album)
+    {
+        var detalles = $"💿 {album.Titulo}\n" +
+                      $"🎤 Artista: {album.Artista?.Nombre}\n" +
+                      $"📁 Tipo: {album.Tipo}\n" +
+                      $"📅 Lanzamiento: {album.FechaLanzamiento:dd/MM/yyyy}\n" +
+                      $"🎵 Canciones: {album.Canciones.Count}\n" +
+                      $"⏱️ Duración total: {TimeSpan.FromSeconds(album.ObtenerDuracionTotal()):mm\\:ss}";
+        
+        await JSRuntime.InvokeVoidAsync("alert", detalles);
+    }
+
+    private string GetRankingBadgeClass(int position)
+    {
+        return position switch
+        {
+            1 => "badge-ranking ranking-gold",
+            2 => "badge-ranking ranking-silver", 
+            3 => "badge-ranking ranking-bronze",
+            <= 10 => "badge-ranking ranking-top10",
+            _ => "badge-ranking ranking-default"
+        };
+    }
+}

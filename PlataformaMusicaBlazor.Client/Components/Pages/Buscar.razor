@@ -1,0 +1,582 @@
+﻿@page "/buscar"
+@using PlataformaMusicaLib.Models
+@using PlataformaMusicaLib.Enums
+@using PlataformaMusicaBlazor.Client.Services
+@inject PlataformaMusicaService MusicService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>🔍 Buscar Música</PageTitle>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="search-header text-center mb-5">
+                <h1 class="display-4">🔍 Buscar Música</h1>
+                <p class="lead">Encuentra tus canciones, artistas y álbumes favoritos</p>
+            </div>
+
+            <!-- Barra de búsqueda principal -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="input-group">
+                                <span class="input-group-text">🔍</span>
+                                <input @bind="terminoBusqueda" @onkeyup="BuscarEnTiempoReal" 
+                                       @onkeyup:preventDefault="false"
+                                       class="form-control form-control-lg" 
+                                       placeholder="Busca canciones, artistas, álbumes..." />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <select @bind="tipoBusqueda" class="form-control form-control-lg">
+                                <option value="todo">🌟 Todo</option>
+                                <option value="canciones">🎵 Solo Canciones</option>
+                                <option value="artistas">🎤 Solo Artistas</option>
+                                <option value="albumes">💿 Solo Álbumes</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(terminoBusqueda))
+                    {
+                        <div class="mt-3">
+                            <small class="text-muted">
+                                Buscando: "<strong>@terminoBusqueda</strong>" en <strong>@tipoBusqueda</strong>
+                                @if (buscando)
+                                {
+                                    <span class="spinner-border spinner-border-sm ms-2"></span>
+                                }
+                            </small>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Filtros adicionales -->
+            @if (hayResultados)
+            {
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h6 class="card-title">Filtros adicionales</h6>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <label class="form-label">Género:</label>
+                                <select @bind="filtroGenero" @bind:after="AplicarFiltros" class="form-control">
+                                    <option value="">Todos los géneros</option>
+                                    @foreach (var genero in Enum.GetValues<GeneroMusical>())
+                                    {
+                                        <option value="@genero.ToString()">@genero</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Ordenar por:</label>
+                                <select @bind="ordenPor" class="form-control">
+                                    <option value="relevancia">Relevancia</option>
+                                    <option value="nombre">Nombre A-Z</option>
+                                    <option value="reproducciones">Más reproducidas</option>
+                                    <option value="fecha">Más recientes</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    <input @bind="soloContenidoLimpio"
+                                           class="form-check-input" type="checkbox" />
+                                    <label class="form-check-label">
+                                        Solo contenido no explícito 🔒
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Resultados de búsqueda -->
+            @if (string.IsNullOrEmpty(terminoBusqueda))
+            {
+                <!-- Sugerencias iniciales -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5>🔥 Trending Ahora</h5>
+                            </div>
+                            <div class="card-body">
+                                @foreach (var cancion in cancionesTrending)
+                                {
+                                    <div class="d-flex justify-content-between align-items-center mb-2 suggestion-item" 
+                                         @onclick="() => BuscarTermino(cancion.Titulo)">
+                                        <div>
+                                            <strong>@cancion.Titulo</strong><br>
+                                            <small class="text-muted">@cancion.Artista?.Nombre</small>
+                                        </div>
+                                        <span class="badge bg-danger">🔥</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5>🎤 Artistas Populares</h5>
+                            </div>
+                            <div class="card-body">
+                                @foreach (var artista in artistasPopulares)
+                                {
+                                    <div class="d-flex justify-content-between align-items-center mb-2 suggestion-item" 
+                                         @onclick="() => BuscarTermino(artista.Nombre)">
+                                        <div>
+                                            <strong>@artista.Nombre</strong><br>
+                                            <small class="text-muted">@artista.Canciones.Count canciones</small>
+                                        </div>
+                                        <span class="badge bg-primary">@artista.Seguidores.Count</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (!hayResultados && !buscando)
+            {
+                <!-- Sin resultados -->
+                <div class="card text-center">
+                    <div class="card-body py-5">
+                        <h3>😔 Sin resultados</h3>
+                        <p class="text-muted">No se encontraron resultados para "<strong>@terminoBusqueda</strong>"</p>
+                        <p>Sugerencias:</p>
+                        <ul class="list-unstyled">
+                            <li>• Verifica la ortografía</li>
+                            <li>• Intenta con palabras más generales</li>
+                            <li>• Cambia el tipo de búsqueda</li>
+                        </ul>
+                        <button class="btn btn-outline-primary" @onclick="LimpiarBusqueda">
+                            🔄 Nueva búsqueda
+                        </button>
+                    </div>
+                </div>
+            }
+            else if (hayResultados)
+            {
+                <!-- Resultados encontrados -->
+                <div class="results-summary mb-3">
+                    <p class="text-muted">
+                        Se encontraron <strong>@totalResultados</strong> resultados para "<strong>@terminoBusqueda</strong>"
+                    </p>
+                </div>
+
+                <!-- Tabs de resultados -->
+                <ul class="nav nav-pills mb-4" role="tablist">
+                    @if (resultadosCanciones.Any())
+                    {
+                        <li class="nav-item">
+                            <button class="nav-link @(tabActivo == "canciones" ? "active" : "")" 
+                                    @onclick='() => CambiarTab("canciones")'>
+                                🎵 Canciones (@resultadosCanciones.Count)
+                            </button>
+                        </li>
+                    }
+                    @if (resultadosArtistas.Any())
+                    {
+                        <li class="nav-item">
+                            <button class="nav-link @(tabActivo == "artistas" ? "active" : "")" 
+                                    @onclick='() => CambiarTab("artistas")'>
+                                🎤 Artistas (@resultadosArtistas.Count)
+                            </button>
+                        </li>
+                    }
+                    @if (resultadosAlbumes.Any())
+                    {
+                        <li class="nav-item">
+                            <button class="nav-link @(tabActivo == "albumes" ? "active" : "")" 
+                                    @onclick='() => CambiarTab("albumes")'>
+                                💿 Álbumes (@resultadosAlbumes.Count)
+                            </button>
+                        </li>
+                    }
+                </ul>
+
+                <!-- Resultados de Canciones -->
+                @if (tabActivo == "canciones" && resultadosCanciones.Any())
+                {
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0">🎵 Canciones encontradas</h5>
+                        </div>
+                        <div class="list-group list-group-flush">
+                            @foreach (var cancion in resultadosCanciones)
+                            {
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-1">
+                                                @cancion.Titulo
+                                                @if (cancion.Explicita)
+                                                {
+                                                    <span class="badge bg-warning ms-2">🔞</span>
+                                                }
+                                            </h6>
+                                            <p class="mb-1 text-muted">
+                                                🎤 @cancion.Artista?.Nombre • 
+                                                🎨 @cancion.Genero • 
+                                                ⏱️ @cancion.GetDuracionFormateada()
+                                            </p>
+                                            <small class="text-muted">
+                                                📅 @cancion.FechaLanzamiento.ToString("dd/MM/yyyy") • 
+                                                🔢 @cancion.Reproducciones.ToString("N0") reproducciones
+                                            </small>
+                                        </div>
+                                        <div>
+                                            <button class="btn btn-primary btn-sm" 
+                                                    @onclick="() => ReproducirCancion(cancion)">
+                                                ▶️ Reproducir
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <!-- Resultados de Artistas -->
+                @if (tabActivo == "artistas" && resultadosArtistas.Any())
+                {
+                    <div class="row">
+                        @foreach (var artista in resultadosArtistas)
+                        {
+                            <div class="col-md-6 mb-3">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">🎤 @artista.Nombre</h5>
+                                        <p class="card-text">@artista.Biografia</p>
+                                        <div class="mb-2">
+                                            <small class="text-muted">
+                                                📅 Desde: @artista.FechaInicio.ToString("dd/MM/yyyy")<br>
+                                                🎵 @artista.Canciones.Count canciones • 
+                                                💿 @artista.Albumes.Count álbumes • 
+                                                👥 @artista.Seguidores.Count seguidores
+                                            </small>
+                                        </div>
+                                        <button class="btn btn-outline-primary btn-sm me-2" 
+                                                @onclick="() => BuscarCancionesDelArtista(artista)">
+                                            🎵 Ver canciones
+                                        </button>
+                                        <button class="btn btn-outline-success btn-sm" 
+                                                @onclick="() => GenerarRadioArtista(artista)">
+                                            📻 Radio
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <!-- Resultados de Álbumes -->
+                @if (tabActivo == "albumes" && resultadosAlbumes.Any())
+                {
+                    <div class="row">
+                        @foreach (var album in resultadosAlbumes)
+                        {
+                            <div class="col-md-4 mb-3">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h6 class="card-title">💿 @album.Titulo</h6>
+                                        <p class="card-subtitle text-muted">🎤 @album.Artista?.Nombre</p>
+                                        <div class="my-2">
+                                            <span class="badge bg-info">@album.Tipo</span>
+                                            <small class="text-muted d-block mt-1">
+                                                📅 @album.FechaLanzamiento.ToString("dd/MM/yyyy")<br>
+                                                🎵 @album.Canciones.Count canciones<br>
+                                                ⏱️ @TimeSpan.FromSeconds(album.ObtenerDuracionTotal()).ToString(@"mm\:ss")
+                                            </small>
+                                        </div>
+                                        <button class="btn btn-outline-primary btn-sm" 
+                                                @onclick="() => ReproducirAlbum(album)">
+                                            ▶️ Reproducir
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .search-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 3rem 2rem;
+        border-radius: 15px;
+        margin-bottom: 2rem;
+    }
+
+    .suggestion-item {
+        cursor: pointer;
+        padding: 0.5rem;
+        border-radius: 5px;
+        transition: background-color 0.2s;
+    }
+
+    .suggestion-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    .results-summary {
+        border-left: 4px solid #007bff;
+        padding-left: 1rem;
+    }
+</style>
+
+@code {
+    private string terminoBusqueda = string.Empty;
+    private string tipoBusqueda = "todo";
+    private string tabActivo = "canciones";
+    private string filtroGenero = string.Empty;
+    private string ordenPor = "relevancia";
+    private bool soloContenidoLimpio = false;
+    private bool buscando = false;
+
+    // Datos
+    private List<Cancion> todasLasCanciones = new();
+    private List<Artista> todosLosArtistas = new();
+    private List<Album> todosLosAlbumes = new();
+
+    // Resultados
+    private List<Cancion> resultadosCanciones = new();
+    private List<Artista> resultadosArtistas = new();
+    private List<Album> resultadosAlbumes = new();
+
+    // Sugerencias
+    private List<Cancion> cancionesTrending = new();
+    private List<Artista> artistasPopulares = new();
+
+    private bool hayResultados => resultadosCanciones.Any() || resultadosArtistas.Any() || resultadosAlbumes.Any();
+    private int totalResultados => resultadosCanciones.Count + resultadosArtistas.Count + resultadosAlbumes.Count;
+
+    protected override void OnInitialized()
+    {
+        CargarDatos();
+        CargarSugerencias();
+    }
+
+    private void CargarDatos()
+    {
+        var plataforma = MusicService.ObtenerPlataforma();
+        todasLasCanciones = MusicService.ObtenerCanciones();
+        todosLosArtistas = MusicService.ObtenerArtistas();
+        todosLosAlbumes = plataforma.Catalogo.Albumes;
+    }
+
+    private void CargarSugerencias()
+    {
+        cancionesTrending = todasLasCanciones
+            .OrderByDescending(c => c.Reproducciones)
+            .Take(5)
+            .ToList();
+
+        artistasPopulares = todosLosArtistas
+            .OrderByDescending(a => a.Seguidores.Count)
+            .Take(5)
+            .ToList();
+    }
+
+    private async Task BuscarEnTiempoReal(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await RealizarBusqueda();
+        }
+        else
+        {
+            // Búsqueda en tiempo real con delay
+            await Task.Delay(300);
+            if (terminoBusqueda.Length >= 2)
+            {
+                await RealizarBusqueda();
+            }
+        }
+    }
+
+    private async Task RealizarBusqueda()
+    {
+        if (string.IsNullOrWhiteSpace(terminoBusqueda))
+        {
+            LimpiarResultados();
+            return;
+        }
+
+        buscando = true;
+        StateHasChanged();
+
+        // Simular delay de búsqueda
+        await Task.Delay(500);
+
+        var termino = terminoBusqueda.ToLower();
+
+        // Buscar canciones
+        if (tipoBusqueda == "todo" || tipoBusqueda == "canciones")
+        {
+            resultadosCanciones = todasLasCanciones
+                .Where(c => c.Titulo.ToLower().Contains(termino) || 
+                           c.Artista?.Nombre.ToLower().Contains(termino) == true)
+                .ToList();
+        }
+        else
+        {
+            resultadosCanciones.Clear();
+        }
+
+        // Buscar artistas
+        if (tipoBusqueda == "todo" || tipoBusqueda == "artistas")
+        {
+            resultadosArtistas = todosLosArtistas
+                .Where(a => a.Nombre.ToLower().Contains(termino) || 
+                           a.Biografia.ToLower().Contains(termino))
+                .ToList();
+        }
+        else
+        {
+            resultadosArtistas.Clear();
+        }
+
+        // Buscar álbumes
+        if (tipoBusqueda == "todo" || tipoBusqueda == "albumes")
+        {
+            resultadosAlbumes = todosLosAlbumes
+                .Where(a => a.Titulo.ToLower().Contains(termino) || 
+                           a.Artista?.Nombre.ToLower().Contains(termino) == true)
+                .ToList();
+        }
+        else
+        {
+            resultadosAlbumes.Clear();
+        }
+
+        // Aplicar filtros adicionales
+        AplicarFiltros();
+
+        // Establecer tab activo basado en resultados
+        if (resultadosCanciones.Any()) tabActivo = "canciones";
+        else if (resultadosArtistas.Any()) tabActivo = "artistas";
+        else if (resultadosAlbumes.Any()) tabActivo = "albumes";
+
+        buscando = false;
+        StateHasChanged();
+    }
+
+    private void AplicarFiltros()
+    {
+        // Filtro por género
+        if (!string.IsNullOrEmpty(filtroGenero))
+        {
+            if (Enum.TryParse<GeneroMusical>(filtroGenero, out var genero))
+            {
+                resultadosCanciones = resultadosCanciones.Where(c => c.Genero == genero).ToList();
+                resultadosAlbumes = resultadosAlbumes.Where(a => 
+                    a.Canciones.Any(c => c.Genero == genero)).ToList();
+            }
+        }
+
+        // Filtro contenido explícito
+        if (soloContenidoLimpio)
+        {
+            resultadosCanciones = resultadosCanciones.Where(c => !c.Explicita).ToList();
+            resultadosAlbumes = resultadosAlbumes.Where(a => 
+                !a.Canciones.Any(c => c.Explicita)).ToList();
+        }
+
+        // Ordenamiento
+        switch (ordenPor)
+        {
+            case "nombre":
+                resultadosCanciones = resultadosCanciones.OrderBy(c => c.Titulo).ToList();
+                resultadosArtistas = resultadosArtistas.OrderBy(a => a.Nombre).ToList();
+                resultadosAlbumes = resultadosAlbumes.OrderBy(a => a.Titulo).ToList();
+                break;
+            case "reproducciones":
+                resultadosCanciones = resultadosCanciones.OrderByDescending(c => c.Reproducciones).ToList();
+                resultadosArtistas = resultadosArtistas.OrderByDescending(a => 
+                    a.Canciones.Sum(c => c.Reproducciones)).ToList();
+                break;
+            case "fecha":
+                resultadosCanciones = resultadosCanciones.OrderByDescending(c => c.FechaLanzamiento).ToList();
+                resultadosArtistas = resultadosArtistas.OrderByDescending(a => a.FechaInicio).ToList();
+                resultadosAlbumes = resultadosAlbumes.OrderByDescending(a => a.FechaLanzamiento).ToList();
+                break;
+            default: // relevancia
+                // Ya están ordenados por relevancia de la búsqueda
+                break;
+        }
+
+        StateHasChanged();
+    }
+
+    private void CambiarTab(string tab)
+    {
+        tabActivo = tab;
+        StateHasChanged();
+    }
+
+    private void BuscarTermino(string termino)
+    {
+        terminoBusqueda = termino;
+        _ = RealizarBusqueda();
+    }
+
+    private void LimpiarBusqueda()
+    {
+        terminoBusqueda = string.Empty;
+        LimpiarResultados();
+        StateHasChanged();
+    }
+
+    private void LimpiarResultados()
+    {
+        resultadosCanciones.Clear();
+        resultadosArtistas.Clear();
+        resultadosAlbumes.Clear();
+        tabActivo = "canciones";
+    }
+
+    private async Task ReproducirCancion(Cancion cancion)
+    {
+        cancion.Reproducir();
+        await JSRuntime.InvokeVoidAsync("alert", 
+            $"🎵 Reproduciendo: {cancion.Titulo} - {cancion.Artista?.Nombre}");
+    }
+
+    private async Task ReproducirAlbum(Album album)
+    {
+        if (album.Canciones.Any())
+        {
+            var primeraCancion = album.Canciones.First();
+            primeraCancion.Reproducir();
+            await JSRuntime.InvokeVoidAsync("alert", 
+                $"💿 Reproduciendo álbum: {album.Titulo} - {album.Canciones.Count} canciones");
+        }
+    }
+
+    private async Task BuscarCancionesDelArtista(Artista artista)
+    {
+        terminoBusqueda = artista.Nombre;
+        tipoBusqueda = "canciones";
+        await RealizarBusqueda();
+    }
+
+    private async Task GenerarRadioArtista(Artista artista)
+    {
+        var radio = MusicService.GenerarRadio(artista);
+        await JSRuntime.InvokeVoidAsync("alert", 
+            $"📻 Radio de '{artista.Nombre}' generada con {radio.Count} canciones");
+    }
+}

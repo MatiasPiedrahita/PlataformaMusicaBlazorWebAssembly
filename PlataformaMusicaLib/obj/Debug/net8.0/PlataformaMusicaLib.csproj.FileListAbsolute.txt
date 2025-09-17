@@ -1,0 +1,11 @@
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\bin\Debug\net8.0\PlataformaMusicaLib.deps.json
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\bin\Debug\net8.0\PlataformaMusicaLib.dll
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\bin\Debug\net8.0\PlataformaMusicaLib.pdb
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\obj\Debug\net8.0\PlataformaMusicaLib.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\obj\Debug\net8.0\PlataformaMusicaLib.AssemblyInfoInputs.cache
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\obj\Debug\net8.0\PlataformaMusicaLib.AssemblyInfo.cs
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\obj\Debug\net8.0\PlataformaMusicaLib.csproj.CoreCompileInputs.cache
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\obj\Debug\net8.0\PlataformaMusicaLib.dll
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\obj\Debug\net8.0\refint\PlataformaMusicaLib.dll
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\obj\Debug\net8.0\PlataformaMusicaLib.pdb
+C:\Users\Matias\source\repos\PlataformaMusicaBlazor\PlataformaMusicaLib\obj\Debug\net8.0\ref\PlataformaMusicaLib.dll

@@ -1,0 +1,136 @@
+﻿@page "/"
+@using PlataformaMusicaLib.Models
+@using PlataformaMusicaBlazor.Client.Services
+@inject PlataformaMusicaService MusicService
+
+<PageTitle>🎵 MusicStream - Inicio</PageTitle>
+
+<div class="hero-section">
+    <h1 class="display-4 text-primary">🎵 Bienvenido a MusicStream</h1>
+    <p class="lead">Tu plataforma de música favorita</p>
+</div>
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white mb-3">
+            <div class="card-body">
+                <h5 class="card-title">👤 Usuarios</h5>
+                <p class="card-text display-6">@usuarios.Count</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white mb-3">
+            <div class="card-body">
+                <h5 class="card-title">🎵 Canciones</h5>
+                <p class="card-text display-6">@canciones.Count</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white mb-3">
+            <div class="card-body">
+                <h5 class="card-title">🎤 Artistas</h5>
+                <p class="card-text display-6">@artistas.Count</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white mb-3">
+            <div class="card-body">
+                <h5 class="card-title">⭐ Premium</h5>
+                <p class="card-text display-6">@usuariosPremium</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>🔥 Canciones Más Populares</h5>
+            </div>
+            <div class="card-body">
+                @if (topCanciones.Any())
+                {
+                    <div class="list-group">
+                        @foreach (var cancion in topCanciones)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>@cancion.Titulo</strong><br>
+                                    <small class="text-muted">@cancion.Artista?.Nombre</small>
+                                </div>
+                                <span class="badge bg-primary rounded-pill">
+                                    @cancion.Reproducciones.ToString("N0")
+                                </span>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted">No hay canciones disponibles</p>
+                }
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>🎨 Géneros Musicales</h5>
+            </div>
+            <div class="card-body">
+                @foreach (var genero in generosDisponibles)
+                {
+                    <span class="badge bg-secondary m-1">@genero</span>
+                }
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5>🚀 Acciones Rápidas</h5>
+            </div>
+            <div class="card-body">
+                <a href="/registrar-usuario" class="btn btn-primary me-2 mb-2">
+                    👤 Registrar Usuario
+                </a>
+                <a href="/crear-artista" class="btn btn-success me-2 mb-2">
+                    📋 Crear artista
+                </a>
+                <a href="/catalogo" class="btn btn-info me-2 mb-2">
+                    🎵 Ver Catálogo
+                </a>
+                <a href="/buscar" class="btn btn-warning mb-2">
+                    🔍 Buscar Música
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Usuario> usuarios = new();
+    private List<Cancion> canciones = new();
+    private List<Artista> artistas = new();
+    private List<Cancion> topCanciones = new();
+    private int usuariosPremium = 0;
+    private string[] generosDisponibles = Array.Empty<string>();
+
+    protected override void OnInitialized()
+    {
+        var plataforma = MusicService.ObtenerPlataforma();
+        
+        usuarios = MusicService.ObtenerUsuarios();
+        canciones = MusicService.ObtenerCanciones();
+        artistas = MusicService.ObtenerArtistas();
+        
+        topCanciones = plataforma.Catalogo.ObtenerTopGlobal(5);
+        usuariosPremium = usuarios.Count(u => u.Premium);
+        
+        generosDisponibles = Enum.GetNames<PlataformaMusicaLib.Enums.GeneroMusical>();
+    }
+}
